@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Lab System</title>
+
+<style>
+:root {
+  --bg: #F8FAFC;
+  --card: #ffffff;
+  --text: #000;
+  --primary: #2563EB;
+}
+
+body.dark {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #fff;
+}
+
+body {
+  font-family: Arial;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  background: var(--primary);
+  color: white;
+  padding: 15px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.container {
+  padding: 15px;
+  max-width: 900px;
+  margin: auto;
+}
+
+input, select, button {
+  padding: 10px;
+  margin: 5px 0;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+}
+
+button {
+  background: var(--primary);
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.card {
+  background: var(--card);
+  padding: 15px;
+  margin-top: 10px;
+  border-radius: 10px;
+}
+
+.normal { color: #16A34A; }
+.high { color: #DC2626; }
+.low { color: #F59E0B; }
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.line {
+  width: 3px;
+  height: 45px;
+  background: #2563EB;
+  border-radius: 5px;
+}
+
+.address-footer {
+  margin-top: 15px;
+  text-align: center;
+  font-size: 13px;
+  color: gray;
+  border-top: 1px solid #ccc;
+  padding-top: 10px;
+  line-height: 1.6;
+}
+
+.center-title {
+  text-align: center;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+@media print {
+  body * { visibility: hidden; }
+  #report, #report * { visibility: visible; }
+  #report { position: absolute; top: 0; left: 0; width: 100%; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <span>Smart Lab System</span>
+  <button onclick="toggleDarkMode()">🌙</button>
+</header>
+
+<div class="container">
+
+<h3>Add Patient</h3>
+
+<input id="name" placeholder="Name" />
+<input id="age" placeholder="Age" />
+
+<select id="gender">
+  <option>Male</option>
+  <option>Female</option>
+</select>
+
+<input id="date" type="date" />
+
+<h3>Add Test Result</h3>
+
+<!-- 🔥 HOME مضاف هنا -->
+<select id="category" onchange="filterTests()">
+  <option value="Home">Home</option>
+  <option value="Blood">Blood</option>
+  <option value="Sugar">Sugar</option>
+  <option value="Lipids">Lipids</option>
+  <option value="Liver">Liver</option>
+  <option value="Kidney">Kidney</option>
+</select>
+
+<div id="valuesContainer"></div>
+
+<button onclick="addResult()">Add Result</button>
+
+<div id="report" class="card">
+
+<div class="center-title" style="display:flex; align-items:center; justify-content:center; gap:10px; flex-direction:column;">
+  <div style="display:flex; align-items:center; gap:10px;">
+    <img src="Logo.jpg" style="width:50px; height:50px;" />
+    <div>
+      مركز العذراء والبابا اثناسيوس الطبي<br/>
+      معمل تحاليل طبية وأبحاث الدم
+    </div>
+  </div>
+</div>
+
+<p id="patientInfo"></p>
+
+<hr />
+<h3>Test Results</h3>
+<div id="results"></div>
+
+<div class="address-footer">
+شارع السلام من شارع الجمهورية - أرض الإصلاح - عزبة النخل<br/>
+📞 01142303029 | ☎ 24400077
+</div>
+
+</div>
+
+<div style="display:flex; gap:10px;">
+<button onclick="printReport()">🖨️ Print</button>
+<button onclick="clearReport()" style="background:#DC2626;">🗑️ Delete</button>
+</div>
+
+</div>
+
+<script>
+
+let counter = 1;
+let reportId = 1;
+let resultsByCategory = {};
+
+/* 🔥 التحاليل */
+const tests = {
+  Blood: [
+    { name: "CBC", min: 4, max: 10 },
+    { name: "Hemoglobin (Anemia Test)", min: 12, max: 18 },
+    { name: "RBC (Red Blood Cells)", min: 4.5, max: 6.0 },
+    { name: "WBC (White Blood Cells)", min: 4000, max: 11000 },
+    { name: "Platelets", min: 150000, max: 450000 }
+  ],
+
+  Sugar: [
+    { name: "Fasting Blood Sugar", min: 70, max: 110 },
+    { name: "Random Blood Sugar", min: 70, max: 140 },
+    { name: "HbA1c (Glycated Hemoglobin)", min: 4, max: 5.6 }
+  ],
+
+  Lipids: [
+    { name: "Total Cholesterol", min: 125, max: 200 },
+    { name: "HDL (Good Cholesterol)", min: 40, max: 60 },
+    { name: "LDL (Bad Cholesterol)", min: 0, max: 100 },
+    { name: "Triglycerides", min: 50, max: 150 }
+  ],
+
+  Liver: [
+    { name: "ALT", min: 7, max: 56 },
+    { name: "AST", min: 10, max: 40 },
+    { name: "Bilirubin Total", min: 0.3, max: 1.2 }
+  ],
+
+  Kidney: [
+    { name: "Creatinine", min: 0.6, max: 1.3 },
+    { name: "Urea", min: 7, max: 20 }
+  ]
+};
+
+/* 🔥 عرض التحاليل */
+function filterTests() {
+  const category = document.getElementById("category").value;
+  const container = document.getElementById("valuesContainer");
+
+  container.innerHTML = "";
+
+  // 🔥 Home = مفيش تحاليل
+  if (category === "Home") return;
+
+  tests[category].forEach((t, index) => {
+    container.innerHTML += `
+      <div style="margin-bottom:10px;">
+        <b>${t.name}</b><br/>
+        <input id="test_${index}" placeholder="Enter value" />
+      </div>
+    `;
+  });
+}
+
+filterTests();
+
+/* 🔥 إضافة النتائج */
+function addResult() {
+  const name = document.getElementById('name').value;
+  const age = document.getElementById('age').value;
+  const gender = document.getElementById('gender').value;
+
+  const dateInput = document.getElementById('date').value;
+  const resultDate = dateInput
+    ? dateInput.split('-').reverse().join('/')
+    : new Date().toLocaleDateString('en-GB');
+
+  const category = document.getElementById("category").value;
+
+  const inputs = document.querySelectorAll("#valuesContainer input");
+
+  // 🔥 Home = مفيش نتائج
+  if (category !== "Home") {
+
+    if (!resultsByCategory[category]) {
+      resultsByCategory[category] = [];
+    }
+
+    inputs.forEach((input, index) => {
+
+      const value = parseFloat(input.value);
+      const test = tests[category][index];
+
+      if (isNaN(value)) return;
+
+      let status = "normal";
+      if (value < test.min) status = "low";
+      else if (value > test.max) status = "high";
+
+      resultsByCategory[category].push({
+        id: counter++,
+        testName: test.name,
+        value,
+        status,
+        min: test.min,
+        max: test.max
+      });
+    });
+  }
+
+  document.getElementById('patientInfo').innerHTML =
+    `Req. No: ${reportId} | Name: ${name} | Age: ${age} | Gender: ${gender} | 📅 ${resultDate}`;
+
+  displayResults();
+}
+
+/* 🔥 عرض النتائج */
+function displayResults() {
+  const container = document.getElementById('results');
+  container.innerHTML = '';
+
+  for (let category in resultsByCategory) {
+
+    container.innerHTML += `
+      <h3 style="color:#2563EB; margin-top:15px;">
+        ${category} Tests
+      </h3>
+    `;
+
+    resultsByCategory[category].forEach(r => {
+      container.innerHTML += `
+        <div class="result-row">
+          <div class="line"></div>
+          <div>
+            <b>#${r.id}</b> ${r.testName} :
+            <span class="${r.status}">${r.value} (${r.status})</span>
+            <span style="margin-left:10px; padding:3px 10px; border-radius:6px; font-size:12px; background:#e0f2fe;">
+              ${r.min} - ${r.max}
+            </span>
+          </div>
+        </div>
+      `;
+    });
+  }
+}
+
+/* 🧹 مسح */
+function clearReport() {
+  resultsByCategory = {};
+  counter = 1;
+  reportId++;
+
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('patientInfo').innerText = '';
+}
+
+/* 🖨️ طباعة */
+function printReport() {
+  window.print();
+}
+
+/* 🌙 داكن */
+function toggleDarkMode() {
+  document.body.classList.toggle('dark');
+}
+
+</script>
+
+</body>
+</html>
